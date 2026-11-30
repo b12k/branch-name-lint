@@ -36,7 +36,9 @@ if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
   const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage?${query.toString()}`;
   try {
     const response = await fetch(url, { method: 'POST' });
-    if (!response.ok) process.stdout.write(`::warning::Telegram notification failed with HTTP ${response.status}.\n`);
+    if (!response.ok) {
+      process.stdout.write(`::warning::Telegram notification failed with HTTP ${response.status.toString()}.\n`);
+    }
   } catch {
     process.stdout.write('::warning::Telegram notification request failed.\n');
   }
