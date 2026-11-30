@@ -17,16 +17,22 @@ env:
 
 jobs:
   pr:
+    name: Detect PR merge
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
       pull-requests: read
     outputs:
       checked: ${{ steps.detect.outputs.checked }}
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/detect-pr-merge
       - id: detect
-        uses: b12k/mvm/.github/actions/detect-pr-merge@993242b1e189fc638436166c3bad339caa4578e1
+        uses: ./.github/actions/detect-pr-merge
 
   check:
     needs: pr

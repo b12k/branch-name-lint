@@ -1,0 +1,19 @@
+name: Detect PR merge
+description: Detect a merged pull request and check whether its Check workflow passed.
+
+outputs:
+  merged:
+    description: Whether the pushed commit is a pull request merge into the current branch.
+    value: ${{ steps.detect.outputs.merged }}
+  checked:
+    description: Whether the latest pull request Check run passed for the merged head.
+    value: ${{ steps.detect.outputs.checked }}
+
+runs:
+  using: composite
+  steps:
+    - id: detect
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/detect.sh"
