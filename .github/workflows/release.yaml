@@ -97,7 +97,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           version=$(node -p 'require("./package.json").version')
-          pnpm ga:notify success "[@${GITHUB_REPOSITORY}] Released v${version}"
+          pnpm ga:notify success "[${GITHUB_REPOSITORY}] Released v${version}"
 
       - name: Notify release failed
         if: failure() && steps.release.outcome != 'success'
@@ -105,4 +105,4 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: pnpm ga:notify error "[@${GITHUB_REPOSITORY}] Release failed."
+        run: pnpm ga:notify error "[${GITHUB_REPOSITORY}] Release failed."
