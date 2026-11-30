@@ -16,15 +16,29 @@ env:
   PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: false
 
 jobs:
+  pr:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: read
+    outputs:
+      checked: ${{ steps.detect.outputs.checked }}
+    steps:
+      - id: detect
+        uses: b12k/mvm/.github/actions/detect-pr-merge@993242b1e189fc638436166c3bad339caa4578e1
+
   check:
-    if: github.ref == 'refs/heads/master'
+    needs: pr
+    if: ${{ !cancelled() && github.ref == 'refs/heads/master' && needs.pr.outputs.checked != 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/check.yml
 
   release:
     name: Release
-    needs: check
+    needs: [pr, check]
+    if: ${{ !cancelled() && (needs.pr.outputs.checked == 'true' || needs.check.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
