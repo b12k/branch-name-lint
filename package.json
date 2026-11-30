@@ -53,7 +53,6 @@
     "husky:commit-msg": "commitlint",
     "husky:pre-commit": "lint-staged",
     "husky:pre-push": "tsx src/index.ts",
-    "prepack": "run-p check build",
     "prepare": "husky",
     "release": "release-it",
     "test": "rstest run"
