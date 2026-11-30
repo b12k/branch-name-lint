@@ -1,39 +1,88 @@
 name: Release
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
-  pull_request:
-    types:
-      - closed
-    branches:
-      - master
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GIT_USER_EMAIL: ${{ vars.GIT_USER_EMAIL || 'bogdan.kolesnyk@gmail.com' }}
+  GIT_USER_NAME: ${{ vars.GIT_USER_NAME || 'Bogdan Kolesnyk' }}
+  RELEASE_IT_PUSH_REPO: git@github.com:${{ github.repository }}.git
+  PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: false
 
 jobs:
+  check:
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check.yml
+
   release:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    name: Release
+    needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+
     steps:
-      - uses: actions/checkout@v2
+      - name: Checkout
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: shimataro/ssh-key-action@v2
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          runtime: node@26
+          install: false
+          cache: true
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup SSH key
+        uses: shimataro/ssh-key-action@v2
         with:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           known_hosts: github.com
-      - uses: actions/setup-node@v3
-        with:
-          node-version: '20'
-          registry-url: 'https://registry.npmjs.org'
-      - name: configure git
+
+      - name: Configure git
         run: |
-          git config user.name "Bogdan Kolesnyk"
-          git config user.email "bogdan.kolesnyk@gmail.com"
-      - name: install dependencies
-        run: npm ci
-      - name: build library
-        run: npm run build
-      - name: release
-        run: npm run release
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          git config user.name "$GIT_USER_NAME"
+          git config user.email "$GIT_USER_EMAIL"
+
+      - name: Release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -n "$NODE_AUTH_TOKEN" ]]; then
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/branch-name-lint.npmrc"
+            printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          fi
+          pnpm release
+
+      - name: Notify release version
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          pnpm ga:notify success "[@b12k/branch-name-lint] Released v${version}"
+
+      - name: Notify release failed
+        if: failure() && steps.release.outcome != 'success'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: pnpm ga:notify error "[@b12k/branch-name-lint] Release failed."

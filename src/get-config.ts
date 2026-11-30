@@ -1,39 +1,21 @@
 import { cosmiconfig } from 'cosmiconfig';
+import { z } from 'zod';
 
-export interface Config {
-  pattern: string;
-  params: Record<string, string[]>;
-  prohibited: string[];
+const patternListSchema = z.array(z.string());
+
+const configSchema = z.object({
+  params: z
+    .record(z.string(), patternListSchema)
+    .default({ name: ['[a-z0-9-]+'], type: ['fix', 'docs', 'misc', 'improve', 'introduce'] }),
+  pattern: z.string().default(':type/:name'),
+  prohibited: z.array(z.string()).default(['ci', 'wip', 'main', 'test', 'build', 'master', 'release']),
+});
+
+type Config = z.infer<typeof configSchema>;
+
+async function getConfig(moduleName: string) {
+  const result = await cosmiconfig(moduleName, { searchStrategy: 'global' }).search();
+  return configSchema.parse(result?.config ?? {});
 }
 
-const defaultConfig: Config = {
-  pattern: ':type/:name',
-  params: {
-    type: [
-      'fix',
-      'docs',
-      'misc',
-      'improve',
-      'introduce',
-    ],
-    name: ['[a-z0-9-]+'],
-  },
-  prohibited: [
-    'ci',
-    'wip',
-    'main',
-    'test',
-    'build',
-    'master',
-    'release',
-  ],
-};
-
-export const getConfig = async (moduleName: string) => {
-  const explorer = await cosmiconfig(moduleName).search();
-
-  return {
-    ...defaultConfig,
-    ...explorer?.config as Config,
-  };
-};
+export { type Config, getConfig };

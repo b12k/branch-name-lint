@@ -1,32 +1,25 @@
 import chalk from 'chalk';
 
-import { Config } from './get-config';
-import * as errors from './errors';
+import type { LintError } from './errors';
+import type { Config } from './get-config';
 
-const gray = (message: string) => chalk.gray.bold(message);
-const white = (message: string) => chalk.white(message);
-const green = (message: string) => chalk.greenBright(message);
+import { branchNamePatternError, branchProtectedError } from './errors';
 
-export const printHint = (error: errors.LintError, config: Config) => {
-  const { pattern, params, prohibited } = config;
-  const paramKeys = Object.keys(params);
-  switch (true) {
-    case error === errors.branchProtectedError: {
-      console.log(white('Prohibited branch names:'));
-      console.log(green(`  ${prohibited.join(', ')}`));
-      break;
-    }
-    case error === errors.branchNamePatternError: {
-      console.log(gray('Branch name'));
-      console.log(white('  pattern:'), green(`${pattern}`));
-      if (paramKeys.length) {
-        console.log(gray('Name params'));
-        paramKeys.forEach((key) => {
-          console.log(white(`  ${key}:`), green(`${params[key]?.join(', ')}`));
-        });
+export function printHint(error: LintError, { params, pattern, prohibited }: Config) {
+  if (error === branchProtectedError) {
+    process.stdout.write(`${chalk.white('Prohibited branch names:')}\n`);
+    process.stdout.write(`${chalk.greenBright(`  ${prohibited.join(', ')}`)}\n`);
+  } else if (error === branchNamePatternError) {
+    process.stdout.write(`${chalk.gray.bold('Branch name')}\n`);
+    process.stdout.write(`${chalk.white('  pattern:')} ${chalk.greenBright(pattern)}\n`);
+
+    const entries = Object.entries(params);
+    if (entries.length > 0) {
+      process.stdout.write(`${chalk.gray.bold('Name params')}\n`);
+      for (const [name, patterns] of entries) {
+        process.stdout.write(`${chalk.white(`  ${name}:`)} ${chalk.greenBright(patterns.join(', '))}\n`);
       }
-      break;
     }
   }
-  console.log('\n');
-};
+  process.stdout.write('\n');
+}

@@ -1,0 +1,114 @@
+name: Update dependencies
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: update-dependencies
+  cancel-in-progress: false
+
+env:
+  PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: false
+
+jobs:
+  update:
+    name: Update dependencies
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          runtime: node@26
+          install: false
+          cache: true
+
+      - name: Install dependencies
+        id: install
+        run: pnpm i --no-frozen-lockfile
+
+      - name: Update pnpm
+        run: |
+          trap 'git restore -- package.json pnpm-lock.yaml' ERR
+          pnpm exec ncu -u --dep packageManager -c 1
+          if ! git diff --quiet -- package.json; then
+            pnpm deps:update:install
+            pnpm deps:update:doctor
+          fi
+
+      - name: Update
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm deps:update
+
+      - name: Check changes
+        id: changes
+        run: |
+          if git diff --quiet -- package.json pnpm-lock.yaml; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate updated lockfile
+        if: steps.changes.outputs.updated == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm deps:update:doctor
+
+      - name: Setup SSH key
+        if: steps.changes.outputs.updated == 'true'
+        uses: shimataro/ssh-key-action@v2
+        with:
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known_hosts: github.com
+
+      - name: Commit
+        if: steps.changes.outputs.updated == 'true'
+        env:
+          GIT_USER_EMAIL: ${{ vars.GIT_USER_EMAIL || 'bogdan.kolesnyk@gmail.com' }}
+          GIT_USER_NAME: ${{ vars.GIT_USER_NAME || 'Bogdan Kolesnyk' }}
+        run: |
+          git remote set-url origin "git@github.com:$GITHUB_REPOSITORY.git"
+          git config user.name "$GIT_USER_NAME"
+          git config user.email "$GIT_USER_EMAIL"
+          git add package.json pnpm-lock.yaml
+          git commit -m "fix(deps): update dependencies"
+          git push --no-verify
+
+      - run: pnpm deps:check
+
+      - name: Notify updated
+        if: steps.changes.outputs.updated == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: pnpm ga:notify success "[@b12k/branch-name-lint] Dependencies updated."
+
+      - name: Notify dependencies not changed
+        if: steps.changes.outputs.updated == 'false'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: pnpm ga:notify info "[@b12k/branch-name-lint] Dependencies not changed."
+
+      - name: Notify warning
+        if: failure() && steps.changes.outputs.updated == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: pnpm ga:notify warning "[@b12k/branch-name-lint] Dependencies partially updated."
+
+      - name: Notify error
+        if: failure() && steps.changes.outputs.updated != 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: pnpm ga:notify error "[@b12k/branch-name-lint] Dependencies update failed."

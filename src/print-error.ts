@@ -1,8 +1,5 @@
 import chalk from 'chalk';
 
-export const printError = (message: string) => console
-  .log(chalk
-    .whiteBright
-    .bgRedBright
-    .bold(`\n${message}\n`),
-  );
+export function printError(message: string) {
+  process.stdout.write(chalk.whiteBright.bgRedBright.bold(`\n${message}\n\n`));
+}
