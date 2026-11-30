@@ -37,7 +37,7 @@
   "scripts": {
     "build": "rslib",
     "check": "run-p -l check:*",
-    "check:format": "oxfmt . .github/actions --check",
+    "check:format": "oxfmt . --check",
     "check:scripts": "oxlint && oxlint --no-ignore .github/actions",
     "check:types": "tsc --noEmit",
     "check:tests": "rstest run",
@@ -47,7 +47,7 @@
     "deps:update:install": "pnpm i --no-frozen-lockfile",
     "dev": "rslib --watch",
     "fix": "run-s -l fix:*",
-    "fix:format": "oxfmt . .github/actions --write",
+    "fix:format": "oxfmt . --write",
     "fix:scripts": "oxlint --fix && oxlint --no-ignore .github/actions --fix",
     "ga:notify": "tsx .github/notify.ts",
     "husky:commit-msg": "commitlint",
