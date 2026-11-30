@@ -1,11 +1,9 @@
-import { exec } from 'child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
-const GIT_GET_CURR_BRANCH_NAME_CMD = 'git branch --show-current';
+const execFileAsync = promisify(execFile);
 
-export const getBranchName = (): Promise<string> => new Promise((resolve, reject) => exec(
-  GIT_GET_CURR_BRANCH_NAME_CMD,
-  (err, stdout) => err
-    ? reject(err)
-    : resolve(stdout.trim()),
-),
-);
+export async function getBranchName() {
+  const { stdout } = await execFileAsync('git', ['branch', '--show-current']);
+  return stdout.trim();
+}

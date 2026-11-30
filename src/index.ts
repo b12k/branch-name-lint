@@ -1,35 +1,33 @@
 #!/usr/bin/env node
 
 import { LintError } from './errors';
-import { getConfig } from './get-config';
-import { printHint } from './print-hint';
-import { printError } from './print-error';
 import { getBranchName } from './get-branch-name';
+import { getConfig } from './get-config';
 import { lintBranchName } from './lint-branch-name';
 import { parseArguments } from './parse-arguments';
+import { printError } from './print-error';
+import { printHint } from './print-hint';
 
 const RC_FILE_NAME = 'branchnamelint';
 
-const main = async () => {
+async function main() {
   const { name } = parseArguments();
-  const [config, branchName] = await Promise.all([
-    getConfig(RC_FILE_NAME),
-    name || getBranchName(),
-  ]);
+  const [config, branchName] = await Promise.all([getConfig(RC_FILE_NAME), name ?? getBranchName()]);
 
   try {
     lintBranchName(branchName, config);
   } catch (error: unknown) {
     if (!(error instanceof LintError)) throw error;
 
-    printError(error.message.replace(':branchName:', branchName));
+    printError(error.message.replace(':branchName:', () => branchName));
     printHint(error, config);
-    process.exit(1);
+    process.exitCode = 1;
   }
-};
+}
 
-main().catch((error) => {
-  printError('[LintBranchName] Unhandled error occurred');
+try {
+  await main();
+} catch (error) {
+  printError('[BranchNameLint] Unhandled error occurred');
   throw error;
-});
-
+}

@@ -1,7 +1,11 @@
-export class LintError extends Error {
-  constructor(message: string) {
+class LintError extends Error {
+  public constructor(message: string) {
     super(`[BranchNameLint] ${message}`);
+    this.name = 'LintError';
   }
 }
-export const branchProtectedError = new LintError('Branch ":branchName:" is protected');
-export const branchNamePatternError = new LintError('Branch name ":branchName:" doesnt match the pattern');
+
+const branchNamePatternError = new LintError('Branch name ":branchName:" does not match the pattern');
+const branchProtectedError = new LintError('Branch ":branchName:" is protected');
+
+export { branchNamePatternError, branchProtectedError, LintError };
