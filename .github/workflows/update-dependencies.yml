@@ -5,6 +5,9 @@ on:
     - cron: '0 8 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: update-dependencies
   cancel-in-progress: false
@@ -15,7 +18,7 @@ env:
 jobs:
   update:
     name: Update dependencies
-    if: github.ref == 'refs/heads/master'
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
 
     steps:
@@ -46,9 +49,10 @@ jobs:
 
       - name: Update
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm deps:update
+        run: pnpm deps:update && pnpm deps:check
 
       - name: Check changes
+        if: always()
         id: changes
         run: |
           if git diff --quiet -- package.json pnpm-lock.yaml; then
@@ -57,24 +61,27 @@ jobs:
             echo "updated=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Validate updated lockfile
-        if: steps.changes.outputs.updated == 'true'
+      - name: Verify updates
+        if: ${{ !cancelled() && steps.changes.outputs.updated == 'true' }}
+        id: verify
         run: |
           pnpm install --frozen-lockfile
           pnpm deps:update:doctor
 
       - name: Setup SSH key
-        if: steps.changes.outputs.updated == 'true'
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        id: ssh
         uses: shimataro/ssh-key-action@v2
         with:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           known_hosts: github.com
 
       - name: Commit
-        if: steps.changes.outputs.updated == 'true'
+        if: ${{ !cancelled() && steps.ssh.outcome == 'success' }}
+        id: commit
         env:
-          GIT_USER_EMAIL: ${{ vars.GIT_USER_EMAIL || 'bogdan.kolesnyk@gmail.com' }}
-          GIT_USER_NAME: ${{ vars.GIT_USER_NAME || 'Bogdan Kolesnyk' }}
+          GIT_USER_EMAIL: ${{ vars.GIT_USER_EMAIL }}
+          GIT_USER_NAME: ${{ vars.GIT_USER_NAME }}
         run: |
           git remote set-url origin "git@github.com:$GITHUB_REPOSITORY.git"
           git config user.name "$GIT_USER_NAME"
@@ -83,10 +90,8 @@ jobs:
           git commit -m "fix(deps): update dependencies"
           git push --no-verify
 
-      - run: pnpm deps:check
-
       - name: Notify updated
-        if: steps.changes.outputs.updated == 'true'
+        if: success() && steps.commit.outcome == 'success'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -100,14 +105,14 @@ jobs:
         run: pnpm ga:notify info "[${GITHUB_REPOSITORY}] Dependencies not changed."
 
       - name: Notify warning
-        if: failure() && steps.changes.outputs.updated == 'true'
+        if: failure() && steps.commit.outcome == 'success'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: pnpm ga:notify warning "[${GITHUB_REPOSITORY}] Dependencies partially updated."
 
       - name: Notify error
-        if: failure() && steps.changes.outputs.updated != 'true'
+        if: failure() && steps.commit.outcome != 'success'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
