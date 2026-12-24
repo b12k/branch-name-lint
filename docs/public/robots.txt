@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://b12k.github.io/branch-name-lint/sitemap.xml

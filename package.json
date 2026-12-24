@@ -36,6 +36,7 @@
   },
   "scripts": {
     "build": "rslib",
+    "build:docs": "rspress build",
     "check": "run-p -l check:*",
     "check:format": "oxfmt . --check",
     "check:scripts": "oxlint",
@@ -46,6 +47,7 @@
     "deps:update:doctor": "run-p -l check:types check:scripts check:tests build",
     "deps:update:install": "pnpm i --no-frozen-lockfile",
     "dev": "rslib --watch",
+    "dev:docs": "rspress dev",
     "fix": "run-s -l fix:*",
     "fix:format": "oxfmt . --write",
     "fix:scripts": "oxlint --fix",
@@ -54,6 +56,7 @@
     "husky:pre-commit": "lint-staged",
     "husky:pre-push": "tsx src/index.ts",
     "prepare": "husky",
+    "preview:docs": "rspress preview",
     "release": "release-it",
     "test": "rstest run"
   },
@@ -67,6 +70,7 @@
     "@commitlint/config-conventional": "21.3.0",
     "@release-it/conventional-changelog": "12.0.2",
     "@rslib/core": "1.1.0",
+    "@rspress/core": "2.2.0",
     "@rstest/core": "0.12.6",
     "@types/node": "26.6.11",
     "commitlint": "21.3.0",
