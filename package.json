@@ -71,7 +71,7 @@
     "@release-it/conventional-changelog": "12.0.2",
     "@rslib/core": "1.1.4",
     "@rspress/core": "2.2.1",
-    "@rstest/core": "1.0.0",
+    "@rstest/core": "1.0.1",
     "@types/node": "26.6.12",
     "commitlint": "21.3.0",
     "eslint-plugin-perfectionist": "5.14.0",
@@ -83,7 +83,7 @@
     "oxlint": "1.100.0",
     "oxlint-tsgolint": "7.1.2000",
     "release-it": "21.3.0",
-    "tsx": "4.23.16",
+    "tsx": "4.23.18",
     "typescript": "7.1.2"
   },
   "engines": {
