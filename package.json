@@ -71,7 +71,7 @@
     "@release-it/conventional-changelog": "12.0.2",
     "@rslib/core": "1.1.5",
     "@rspress/core": "2.2.1",
-    "@rstest/core": "1.0.1",
+    "@rstest/core": "1.0.2",
     "@types/node": "26.6.12",
     "commitlint": "21.3.0",
     "eslint-plugin-perfectionist": "5.14.0",
